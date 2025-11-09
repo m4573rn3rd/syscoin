@@ -378,7 +378,12 @@ std::shared_ptr<CWallet> CreateWallet(WalletContext& context, const std::string&
     uint64_t wallet_creation_flags = options.create_flags;
     const SecureString& passphrase = options.create_passphrase;
 
-    if (wallet_creation_flags & WALLET_FLAG_DESCRIPTORS) options.require_format = DatabaseFormat::SQLITE;
+    if (wallet_creation_flags & WALLET_FLAG_DESCRIPTORS) {
+        if (!EnsureDescriptorDatabaseBackend(options, error)) {
+            status = DatabaseStatus::FAILED_BAD_FORMAT;
+            return nullptr;
+        }
+    }
 
     // Indicate that the wallet is actually supposed to be blank and not just blank to make it encrypted
     bool create_blank = (wallet_creation_flags & WALLET_FLAG_BLANK_WALLET);
@@ -3859,8 +3864,8 @@ bool CWallet::MigrateToSQLite(bilingual_str& error)
 
     WalletLogPrintf("Migrating wallet storage database from BerkeleyDB to SQLite.\n");
 
-    if (m_database->Format() == "sqlite") {
-        error = _("Error: This wallet already uses SQLite");
+    if (m_database->Format() != "bdb") {
+        error = _("Error: This wallet already uses a descriptor-compatible database backend");
         return false;
     }
 
@@ -3902,8 +3907,11 @@ bool CWallet::MigrateToSQLite(bilingual_str& error)
 
     // Make new DB
     DatabaseOptions opts;
+    ReadDatabaseArgs(gArgs, opts);
     opts.require_create = true;
-    opts.require_format = DatabaseFormat::SQLITE;
+    if (!EnsureDescriptorDatabaseBackend(opts, error)) {
+        return false;
+    }
     DatabaseStatus db_status;
     std::unique_ptr<WalletDatabase> new_db = MakeDatabase(wallet_path, opts, db_status, error);
     assert(new_db); // This is to prevent doing anything further with this wallet. The original file was deleted, but a backup exists.
@@ -4166,9 +4174,16 @@ bool DoMigration(CWallet& wallet, WalletContext& context, bilingual_str& error, 
     // Create the watchonly and solvable wallets if necessary
     if (data->watch_descs.size() > 0 || data->solvable_descs.size() > 0) {
         DatabaseOptions options;
+        if (context.args) {
+            ReadDatabaseArgs(*context.args, options);
+        } else {
+            ReadDatabaseArgs(gArgs, options);
+        }
         options.require_existing = false;
         options.require_create = true;
-        options.require_format = DatabaseFormat::SQLITE;
+        if (!EnsureDescriptorDatabaseBackend(options, error)) {
+            return false;
+        }
 
         WalletContext empty_context;
         empty_context.args = context.args;

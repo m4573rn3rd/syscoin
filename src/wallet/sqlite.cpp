@@ -13,6 +13,7 @@
 #include <util/strencodings.h>
 #include <util/translation.h>
 #include <wallet/db.h>
+#include <wallet/db_constants.h>
 
 #include <sqlite3.h>
 #include <stdint.h>
@@ -22,8 +23,6 @@
 #include <vector>
 
 namespace wallet {
-static constexpr int32_t WALLET_SCHEMA_VERSION = 0;
-
 static Span<const std::byte> SpanFromBlob(sqlite3_stmt* stmt, int col)
 {
     return {reinterpret_cast<const std::byte*>(sqlite3_column_blob(stmt, col)),

@@ -37,6 +37,7 @@ Some dependencies are not needed in all configurations. The following are some f
 * libnatpmp is not needed with `--without-natpmp`.
 * Berkeley DB is not needed with `--disable-wallet` or `--without-bdb`.
 * SQLite is not needed with `--disable-wallet` or `--without-sqlite`.
+* libpq (Postgres wallet backend) is not needed with `--disable-wallet` or `--without-postgres`.
 * Qt is not needed with `--without-gui`.
 * If the qrencode dependency is absent, QR support won't be added. To force an error when that happens, pass `--with-qrencode`.
 * If the systemtap dependency is absent, USDT support won't compiled in.
@@ -95,3 +96,4 @@ You can find installation instructions in the `build-*.md` file for your platfor
 | --- | --- | --- | --- | --- |
 | [Berkeley DB](../depends/packages/bdb.mk) (legacy wallet) | [link](https://www.oracle.com/technetwork/database/database-technologies/berkeleydb/downloads/index.html) | 4.8.30 | 4.8.x | No |
 | [SQLite](../depends/packages/sqlite.mk) | [link](https://sqlite.org) | [3.38.5](https://github.com/bitcoin/bitcoin/pull/25378) | [3.7.17](https://github.com/bitcoin/bitcoin/pull/19077) | No |
+| [libpq](https://www.postgresql.org/docs/current/libpq.html) (Postgres wallet backend) | [link](https://www.postgresql.org/ftp/source/) | System provided | 10 | No |

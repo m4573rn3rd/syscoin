@@ -7,11 +7,13 @@
 #include <common/args.h>
 #include <logging.h>
 #include <util/fs.h>
+#include <util/translation.h>
 #include <wallet/db.h>
 
 #include <exception>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -145,6 +147,78 @@ void ReadDatabaseArgs(const ArgsManager& args, DatabaseOptions& options)
     options.use_unsafe_sync = args.GetBoolArg("-unsafesqlitesync", options.use_unsafe_sync);
     options.use_shared_memory = !args.GetBoolArg("-privdb", !options.use_shared_memory);
     options.max_log_mb = args.GetIntArg("-dblogsize", options.max_log_mb);
+    const std::string format = args.GetArg("-walletdbformat", "");
+    if (!format.empty()) {
+        if (auto parsed = ParseDatabaseFormat(format)) {
+            options.require_format = parsed;
+        }
+    }
+#ifdef USE_POSTGRES
+    if (args.IsArgSet("-walletpostgresconn")) {
+        options.postgres_conninfo = args.GetArg("-walletpostgresconn", "");
+    }
+#endif
+}
+
+std::optional<DatabaseFormat> ParseDatabaseFormat(std::string_view value)
+{
+    if (value == "bdb") return DatabaseFormat::BERKELEY;
+    if (value == "sqlite") return DatabaseFormat::SQLITE;
+    if (value == "postgres") return DatabaseFormat::POSTGRES;
+    return std::nullopt;
+}
+
+std::string FormatDatabaseBackend(DatabaseFormat format)
+{
+    switch (format) {
+    case DatabaseFormat::BERKELEY:
+        return "bdb";
+    case DatabaseFormat::SQLITE:
+        return "sqlite";
+    case DatabaseFormat::POSTGRES:
+        return "postgres";
+    }
+    return "unknown";
+}
+
+bool EnsureDescriptorDatabaseBackend(DatabaseOptions& options, bilingual_str& error)
+{
+    if (options.require_format) {
+        if (*options.require_format == DatabaseFormat::BERKELEY) {
+            error = Untranslated("Descriptor wallets require a SQLite or Postgres database.");
+            return false;
+        }
+#ifndef USE_SQLITE
+        if (*options.require_format == DatabaseFormat::SQLITE) {
+            error = Untranslated("Descriptor wallets cannot use SQLite because this build was compiled without SQLite support.");
+            return false;
+        }
+#endif
+#ifndef USE_POSTGRES
+        if (*options.require_format == DatabaseFormat::POSTGRES) {
+            error = Untranslated("Descriptor wallets cannot use Postgres because this build was compiled without Postgres support.");
+            return false;
+        }
+#endif
+        return true;
+    }
+
+#ifdef USE_POSTGRES
+    if (options.postgres_conninfo) {
+        options.require_format = DatabaseFormat::POSTGRES;
+        return true;
+    }
+#endif
+#ifdef USE_SQLITE
+    options.require_format = DatabaseFormat::SQLITE;
+    return true;
+#elif defined(USE_POSTGRES)
+    options.require_format = DatabaseFormat::POSTGRES;
+    return true;
+#else
+    error = Untranslated("Descriptor wallets are unavailable because no descriptor-compatible database backend is enabled.");
+    return false;
+#endif
 }
 
 } // namespace wallet

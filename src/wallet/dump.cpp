@@ -183,8 +183,20 @@ bool CreateFromDump(const ArgsManager& args, const std::string& name, const fs::
         data_format = DatabaseFormat::BERKELEY;
     } else if (file_format == "sqlite") {
         data_format = DatabaseFormat::SQLITE;
+#ifdef USE_POSTGRES
+    } else if (file_format == "postgres") {
+        data_format = DatabaseFormat::POSTGRES;
+#else
+    } else if (file_format == "postgres") {
+        error = _("Postgres wallet format requested but this build does not include Postgres support.");
+        return false;
+#endif
     } else {
+#ifdef USE_POSTGRES
+        error = strprintf(_("Unknown wallet file format \"%s\" provided. Please provide one of \"bdb\", \"sqlite\", or \"postgres\"."), file_format);
+#else
         error = strprintf(_("Unknown wallet file format \"%s\" provided. Please provide one of \"bdb\" or \"sqlite\"."), file_format);
+#endif
         return false;
     }
     if (file_format != format_value) {

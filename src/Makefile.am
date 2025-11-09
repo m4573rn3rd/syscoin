@@ -406,6 +406,7 @@ SYSCOIN_CORE_H = \
   wallet/scriptpubkeyman.h \
   wallet/spend.h \
   wallet/sqlite.h \
+  wallet/postgres.h \
   wallet/transaction.h \
   wallet/types.h \
   wallet/wallet.h \
@@ -617,7 +618,7 @@ endif
 
 
 # wallet #
-libsyscoin_wallet_a_CPPFLAGS = $(AM_CPPFLAGS) $(SYSCOIN_INCLUDES) $(BOOST_CPPFLAGS) $(BDB_CPPFLAGS) $(SQLITE_CFLAGS)
+libsyscoin_wallet_a_CPPFLAGS = $(AM_CPPFLAGS) $(SYSCOIN_INCLUDES) $(BOOST_CPPFLAGS) $(BDB_CPPFLAGS) $(SQLITE_CFLAGS) $(POSTGRES_CFLAGS)
 libsyscoin_wallet_a_CXXFLAGS = $(AM_CXXFLAGS) $(PIE_FLAGS)
 libsyscoin_wallet_a_SOURCES = \
   wallet/coincontrol.cpp \
@@ -660,6 +661,9 @@ libsyscoin_wallet_a_SOURCES = \
 
 if USE_SQLITE
 libsyscoin_wallet_a_SOURCES += wallet/sqlite.cpp
+endif
+if USE_POSTGRES
+libsyscoin_wallet_a_SOURCES += wallet/postgres.cpp
 endif
 if USE_BDB
 libsyscoin_wallet_a_SOURCES += wallet/bdb.cpp wallet/salvage.cpp
@@ -944,7 +948,7 @@ syscoin_bin_ldadd = \
   $(LIBSECP256K1) \
   $(LIBNEVM)
 
-syscoin_bin_ldadd += $(BDB_LIBS) $(MINIUPNPC_LIBS) $(NATPMP_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(SQLITE_LIBS) $(GMP_LIBS)
+syscoin_bin_ldadd += $(BDB_LIBS) $(MINIUPNPC_LIBS) $(NATPMP_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(SQLITE_LIBS) $(POSTGRES_LIBS) $(GMP_LIBS)
 
 syscoind_SOURCES = $(syscoin_daemon_sources) init/syscoind.cpp
 syscoind_CPPFLAGS = $(syscoin_bin_cppflags)

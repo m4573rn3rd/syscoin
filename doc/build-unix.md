@@ -57,6 +57,10 @@ SQLite is required for the descriptor wallet:
 
     sudo apt install libsqlite3-dev
 
+Postgres wallet support is optional. To enable it, install libpq and configure with `--with-postgres`:
+
+    sudo apt install libpq-dev
+
 Berkeley DB is only required for the legacy wallet. Ubuntu and Debian have their own `libdb-dev` and `libdb++-dev` packages,
 but these will install Berkeley DB 5.3 or later. This will break binary wallet compatibility with the distributed
 executables, which are based on BerkeleyDB 4.8. If you do not care about wallet compatibility, pass

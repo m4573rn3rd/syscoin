@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class ArgsManager;
 struct bilingual_str;
@@ -178,6 +179,7 @@ public:
 enum class DatabaseFormat {
     BERKELEY,
     SQLITE,
+    POSTGRES,
 };
 
 struct DatabaseOptions {
@@ -192,6 +194,7 @@ struct DatabaseOptions {
     bool use_unsafe_sync = false;   //!< Disable file sync for faster performance.
     bool use_shared_memory = false; //!< Let other processes access the database.
     int64_t max_log_mb = 100;       //!< Max log size to allow before consolidating.
+    std::optional<std::string> postgres_conninfo; //!< Connection info string for libpq when using the Postgres backend.
 };
 
 enum class DatabaseStatus {
@@ -213,6 +216,9 @@ std::vector<fs::path> ListDatabases(const fs::path& path);
 
 void ReadDatabaseArgs(const ArgsManager& args, DatabaseOptions& options);
 std::unique_ptr<WalletDatabase> MakeDatabase(const fs::path& path, const DatabaseOptions& options, DatabaseStatus& status, bilingual_str& error);
+std::optional<DatabaseFormat> ParseDatabaseFormat(std::string_view value);
+std::string FormatDatabaseBackend(DatabaseFormat format);
+bool EnsureDescriptorDatabaseBackend(DatabaseOptions& options, bilingual_str& error);
 
 fs::path BDBDataFile(const fs::path& path);
 fs::path SQLiteDataFile(const fs::path& path);

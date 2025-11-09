@@ -133,6 +133,12 @@ AC_ARG_WITH([bdb],
   [use_bdb=$withval],
   [use_bdb=auto])
 
+AC_ARG_WITH([postgres],
+  [AS_HELP_STRING([--with-postgres=yes|no|auto],
+  [enable postgres wallet support (default: auto, i.e., enabled if wallet is enabled and libpq is found)])],
+  [use_postgres=$withval],
+  [use_postgres=auto])
+
 AC_ARG_ENABLE([usdt],
   [AS_HELP_STRING([--enable-usdt],
   [enable tracepoints for Userspace, Statically Defined Tracing (default is yes if sys/sdt.h is found)])],
@@ -1404,10 +1410,30 @@ if test "$enable_wallet" != "no"; then
     fi
     AC_MSG_RESULT([$use_sqlite])
 
-    dnl Disable wallet if both --without-bdb and --without-sqlite
-    if test "$use_bdb$use_sqlite" = "nono"; then
+    dnl Check for libpq (Postgres)
+    if test "$use_postgres" != "no"; then
+      PKG_CHECK_MODULES([POSTGRES], [libpq], [have_postgres=yes], [have_postgres=no])
+    fi
+    AC_MSG_CHECKING([whether to build wallet with support for postgres])
+    if test "$use_postgres" = "no"; then
+      use_postgres=no
+    elif test "$have_postgres" = "no"; then
+      if test "$use_postgres" = "yes"; then
+        AC_MSG_ERROR([postgres support requested but libpq was not found. Use --without-postgres])
+      fi
+      use_postgres=no
+    else
+      if test "$use_postgres" != "no"; then
+        AC_DEFINE([USE_POSTGRES],[1],[Define if postgres support should be compiled in])
+        use_postgres=yes
+      fi
+    fi
+    AC_MSG_RESULT([$use_postgres])
+
+    dnl Disable wallet if no backend is available
+    if test "$use_bdb$use_sqlite$use_postgres" = "nonono"; then
         if test "$enable_wallet" = "yes"; then
-            AC_MSG_ERROR([wallet functionality requested but no BDB or SQLite support available.])
+            AC_MSG_ERROR([wallet functionality requested but BDB, SQLite, and Postgres support are all unavailable.])
         fi
         enable_wallet=no
     fi
@@ -1814,6 +1840,7 @@ AM_CONDITIONAL([TARGET_LINUX], [test "$TARGET_OS" = "linux"])
 AM_CONDITIONAL([TARGET_WINDOWS], [test "$TARGET_OS" = "windows"])
 AM_CONDITIONAL([ENABLE_WALLET], [test "$enable_wallet" = "yes"])
 AM_CONDITIONAL([USE_SQLITE], [test "$use_sqlite" = "yes"])
+AM_CONDITIONAL([USE_POSTGRES], [test "$use_postgres" = "yes"])
 AM_CONDITIONAL([USE_BDB], [test "$use_bdb" = "yes"])
 AM_CONDITIONAL([ENABLE_TESTS], [test "$BUILD_TEST" = "yes"])
 AM_CONDITIONAL([ENABLE_FUZZ], [test "$enable_fuzz" = "yes"])
@@ -1893,6 +1920,7 @@ AC_SUBST(ARM_CRC_CXXFLAGS)
 AC_SUBST(ARM_SHANI_CXXFLAGS)
 AC_SUBST(LIBTOOL_APP_LDFLAGS)
 AC_SUBST(USE_SQLITE)
+AC_SUBST(USE_POSTGRES)
 AC_SUBST(USE_BDB)
 AC_SUBST(USE_UPNP)
 AC_SUBST(USE_QRCODE)

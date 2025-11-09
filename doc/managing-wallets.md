@@ -15,6 +15,8 @@ The following command, for example, creates a descriptor wallet. More informatio
 $ syscoin-cli createwallet "wallet-01"
 ```
 
+Wallets can be stored using Berkeley DB (legacy), SQLite, or Postgres. The `createwallet` RPC accepts an optional `database` argument (`"bdb"`, `"sqlite"`, or `"postgres"`) to select the backend at creation time. Alternatively, the node-wide `-walletdbformat=<format>` option may be provided in `syscoin.conf` or on the command line to choose the default backend for new wallets. When building with `--with-postgres`, a libpq connection string may be supplied via `-walletpostgresconn=<conninfo>` to direct descriptor wallets to a Postgres server.
+
 By default, wallets are created in the `wallets` folder of the data directory, which varies by operating system, as shown below. The user can change the default by using the `-datadir` or `-walletdir` initialization parameters.
 
 | Operating System | Default wallet directory                                    |
@@ -95,6 +97,8 @@ This backup file can be stored on one or multiple offline devices, which must be
 If the computer has malware, it can compromise the wallet when recovering the backup file. One way to minimize this is to not connect the backup to an online device.
 
 If both the wallet and all backups are lost for any reason, the syscoins related to this wallet will become permanently inaccessible.
+
+Wallets that use the optional Postgres backend cannot be copied with the `backupwallet` RPC or the GUI menu item. Instead, use `pg_dump` (or a similar Postgres backup tool) to dump the schema created for the wallet, or use database-level replication provided by your Postgres deployment.
 
 ### 1.5 Backup Frequency
 

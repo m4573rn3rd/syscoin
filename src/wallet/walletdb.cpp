@@ -22,6 +22,9 @@
 #ifdef USE_SQLITE
 #include <wallet/sqlite.h>
 #endif
+#ifdef USE_POSTGRES
+#include <wallet/postgres.h>
+#endif
 #include <wallet/wallet.h>
 
 #include <atomic>
@@ -1509,11 +1512,19 @@ std::unique_ptr<WalletDatabase> MakeDatabase(const fs::path& path, const Databas
 
     // Format is not set when a db doesn't already exist, so use the format specified by the options if it is set.
     if (!format && options.require_format) format = options.require_format;
+#ifdef USE_POSTGRES
+    if (!format && options.postgres_conninfo) {
+        format = DatabaseFormat::POSTGRES;
+    }
+#endif
 
-    // If the format is not specified or detected, choose the default format based on what is available. We prefer BDB over SQLite for now.
+    // If the format is not specified or detected, choose the default format based on what is available.
     if (!format) {
 #ifdef USE_SQLITE
         format = DatabaseFormat::SQLITE;
+#endif
+#ifdef USE_POSTGRES
+        if (!format) format = DatabaseFormat::POSTGRES;
 #endif
 #ifdef USE_BDB
         format = DatabaseFormat::BERKELEY;
@@ -1529,6 +1540,17 @@ std::unique_ptr<WalletDatabase> MakeDatabase(const fs::path& path, const Databas
         return nullptr;
 #endif
     }
+#ifdef USE_POSTGRES
+    if (format == DatabaseFormat::POSTGRES) {
+        return MakePostgresDatabase(path, options, status, error);
+    }
+#else
+    if (format == DatabaseFormat::POSTGRES) {
+        error = Untranslated(strprintf("Failed to open database path '%s'. Build does not support Postgres database format.", fs::PathToString(path)));
+        status = DatabaseStatus::FAILED_BAD_FORMAT;
+        return nullptr;
+    }
+#endif
 
 #ifdef USE_BDB
     return MakeBerkeleyDatabase(path, options, status, error);

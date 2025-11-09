@@ -156,7 +156,11 @@ bool ExecuteWalletToolFunc(const ArgsManager& args, const std::string& command)
         }
         if (make_descriptors) {
             options.create_flags |= WALLET_FLAG_DESCRIPTORS;
-            options.require_format = DatabaseFormat::SQLITE;
+            bilingual_str format_error;
+            if (!EnsureDescriptorDatabaseBackend(options, format_error)) {
+                tfm::format(std::cerr, "%s\n", format_error.original);
+                return false;
+            }
         }
 
         const std::shared_ptr<CWallet> wallet_instance = MakeWallet(name, path, options);

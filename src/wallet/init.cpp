@@ -76,6 +76,17 @@ void WalletInit::AddWalletOptions(ArgsManager& argsman) const
     argsman.AddArg("-wallet=<path>", "Specify wallet path to load at startup. Can be used multiple times to load multiple wallets. Path is to a directory containing wallet data and log files. If the path is not absolute, it is interpreted relative to <walletdir>. This only loads existing wallets and does not create new ones. For backwards compatibility this also accepts names of existing top-level data files in <walletdir>.", ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::WALLET);
     argsman.AddArg("-walletbroadcast",  strprintf("Make the wallet broadcast transactions (default: %u)", DEFAULT_WALLETBROADCAST), ArgsManager::ALLOW_ANY, OptionsCategory::WALLET);
     argsman.AddArg("-walletdir=<dir>", "Specify directory to hold wallets (default: <datadir>/wallets if it exists, otherwise <datadir>)", ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::WALLET);
+    std::string wallet_db_formats = "Wallet database format to use when creating or loading wallets that do not already specify a format (bdb, sqlite";
+#ifdef USE_POSTGRES
+    wallet_db_formats += ", postgres";
+#endif
+    wallet_db_formats += ").";
+    argsman.AddArg("-walletdbformat=<format>", wallet_db_formats, ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::WALLET);
+#ifdef USE_POSTGRES
+    argsman.AddArg("-walletpostgresconn=<conninfo>", "libpq connection string used when -walletdbformat=postgres is selected (default: empty, meaning libpq defaults are used).", ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::WALLET);
+#else
+    argsman.AddHiddenArgs({"-walletpostgresconn"});
+#endif
 #if HAVE_SYSTEM
     argsman.AddArg("-walletnotify=<cmd>", "Execute command when a wallet transaction changes. %s in cmd is replaced by TxID, %w is replaced by wallet name, %b is replaced by the hash of the block including the transaction (set to 'unconfirmed' if the transaction is not included) and %h is replaced by the block height (-1 if not included). %w is not currently implemented on windows. On systems where %w is supported, it should NOT be quoted because this would break shell escaping used to invoke the command.", ArgsManager::ALLOW_ANY, OptionsCategory::WALLET);
 #endif
@@ -108,6 +119,30 @@ bool WalletInit::ParameterInteraction() const
          return InitError(Untranslated("A version conflict was detected between the run-time BerkeleyDB library and the one used during compilation."));
      }
 #endif
+#ifndef USE_POSTGRES
+    if (gArgs.IsArgSet("-walletpostgresconn")) {
+        return InitError(Untranslated("-walletpostgresconn was provided but this build does not include Postgres wallet support. Reconfigure with --with-postgres."));
+    }
+#endif
+    if (gArgs.IsArgSet("-walletdbformat")) {
+        const std::string format = gArgs.GetArg("-walletdbformat", "");
+        bool valid = format == "bdb" || format == "sqlite";
+#ifdef USE_POSTGRES
+        valid = valid || format == "postgres";
+#else
+        if (format == "postgres") {
+            return InitError(Untranslated("Postgres wallet format requested but this build does not include Postgres wallet support. Reconfigure with --with-postgres."));
+        }
+#endif
+        if (!valid) {
+            std::string valid_formats = "\"bdb\", \"sqlite\"";
+#ifdef USE_POSTGRES
+            valid_formats += ", \"postgres\"";
+#endif
+            return InitError(Untranslated(strprintf("Unknown wallet database format \"%s\". Valid options are %s.", format, valid_formats)));
+        }
+    }
+
     if (gArgs.GetBoolArg("-disablewallet", DEFAULT_DISABLE_WALLET)) {
         for (const std::string& wallet : gArgs.GetArgs("-wallet")) {
             LogPrintf("%s: parameter interaction: -disablewallet -> ignoring -wallet=%s\n", __func__, wallet);
